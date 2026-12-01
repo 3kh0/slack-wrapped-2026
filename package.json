@@ -1,0 +1,31 @@
+{
+  "name": "slack-wrapped",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "next": "16.4.6",
+    "node-emoji": "2.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "simple-icons": "^16.39.0",
+    "workflow": "5.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "5.9.3"
+  }
+}

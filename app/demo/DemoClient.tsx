@@ -1,0 +1,42 @@
+"use client";
+
+import { useMemo } from "react";
+import { Story, SummaryBody } from "@/components/Story";
+import { YEAR } from "@/lib/config";
+import { demoDataset } from "@/lib/fixture";
+import { computeStats } from "@/lib/stats";
+
+const NOW = new Date(Date.UTC(YEAR, 11, 31));
+const URLS = Object.fromEntries(
+  ["upvote", "downvote", "yay"].map((n) => [n, `https://cachet.hackclub.com/emojis/${n}/r`]),
+);
+const RANKS = { messages: { rank: 38, of: 412 }, streak: { rank: 12, of: 412 }, upvotes: { rank: 21, of: 167 } };
+
+export function DemoClient() {
+  const stats = useMemo(() => {
+    const s = computeStats(demoDataset(YEAR), NOW);
+    s.user.avatar = "https://assets.hackclub.com/icon-square.svg";
+    const [home, second] = s.topChannels;
+    s.channelInfo = Object.fromEntries(
+      [
+        home && [home.name, { name: home.name, members: 4210, created: 1609459200, yours: false }],
+        second && [second.name, { name: second.name, members: 380, created: 1693526400, yours: true }],
+      ].filter((x) => !!x),
+    );
+    return s;
+  }, []);
+  const summary = useMemo(
+    () => (
+      <SummaryBody s={stats} urls={URLS}>
+        <p className="note">This is an example with made-up messages.</p>
+        <div className="actions">
+          <a className="btn" href="/api/auth/slack">
+            Sign in to see yours
+          </a>
+        </div>
+      </SummaryBody>
+    ),
+    [stats],
+  );
+  return <Story stats={stats} urls={URLS} ranks={RANKS} summary={summary} />;
+}
