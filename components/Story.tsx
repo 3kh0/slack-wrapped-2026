@@ -10,7 +10,7 @@ import { SONG, SoundToggle, useMusic } from "./Music";
 import { unicodeEmoji } from "@/lib/emoji";
 import { bleep } from "@/lib/text";
 import { date, hour, MONTHS, num, pct, WEEKDAYS } from "@/lib/format";
-import type { Metric, Ranks } from "@/lib/board";
+import type { Metric, Ranks, Row } from "@/lib/board";
 import type { Snippet, Stats, VoteHighlight } from "@/lib/stats";
 
 const REPO = "https://github.com/3kh0/slack-wrapped-2026";
@@ -313,7 +313,13 @@ function Confetti() {
   );
 }
 
-export function buildSlides(s: Stats, urls: Record<string, string>, summary: ReactNode, ranks: Ranks = {}): Slide[] {
+export function buildSlides(
+  s: Stats,
+  urls: Record<string, string>,
+  summary: ReactNode,
+  ranks: Ranks = {},
+  nearby: Row[] = [],
+): Slide[] {
   const slides: Slide[] = [];
   const add = (id: string, bg: string, fg: string, label: string, body: ReactNode, field?: string) =>
     slides.push({ id, bg, fg, label, body, field });
@@ -400,6 +406,18 @@ export function buildSlides(s: Stats, urls: Record<string, string>, summary: Rea
           for messages sent
           {board.rank <= Math.max(1, Math.ceil(board.of / 10)) ? ", which puts you in the top 10%" : ""}.
         </p>
+        {nearby.length > 1 && (
+          <ol className="ranked board" aria-label="Where you sit on the leaderboard">
+            {nearby.map((r) => (
+              <li key={`${r.rank}-${r.name}`} className={r.you ? "you" : undefined}>
+                <span className="n">#{num(r.rank)}</span>
+                {r.avatar ? <img className="pfp" src={r.avatar} alt="" loading="lazy" /> : <span className="pfp" />}
+                <span className="who">{r.you ? "You" : r.name}</span>
+                <span className="n">{num(r.score)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
         {others.length > 0 && (
           <ol className="ranked" aria-label="Other rankings">
             {others.map(([m, r]) => (
@@ -879,13 +897,15 @@ export function Story({
   urls,
   summary,
   ranks,
+  nearby,
 }: {
   stats: Stats;
   urls: Record<string, string>;
   summary: ReactNode;
   ranks?: Ranks;
+  nearby?: Row[];
 }) {
-  const slides = useMemo(() => buildSlides(stats, urls, summary, ranks), [stats, urls, summary, ranks]);
+  const slides = useMemo(() => buildSlides(stats, urls, summary, ranks, nearby), [stats, urls, summary, ranks, nearby]);
   const [i, setI] = useState(0);
   const go = useCallback((d: number) => setI((x) => Math.min(slides.length - 1, Math.max(0, x + d))), [slides.length]);
   const music = useMusic();

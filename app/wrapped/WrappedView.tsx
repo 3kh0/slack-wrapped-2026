@@ -1,18 +1,27 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Story, SummaryBody } from "@/components/Story";
-import type { Ranks } from "@/lib/board";
+import type { Ranks, Row } from "@/lib/board";
+import { localize } from "@/lib/rhythm";
 import type { Stats } from "@/lib/stats";
 import { SignOut, StartButton } from "./Status";
 
-type Ready = { stats: Stats; urls: Record<string, string>; ranks?: Ranks };
+type Ready = { stats: Stats; urls: Record<string, string>; ranks?: Ranks; nearby?: Row[] };
+
+// the page renders once in the time zone slack has on file, then redoes the clock stats in the browser's
+function useLocal(stats: Stats) {
+  const [tz, setTz] = useState<string | null>(null);
+  useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  return useMemo(() => (tz ? localize(stats, tz) : stats), [stats, tz]);
+}
 
 export function WrappedView({ ready }: { ready: Ready }) {
+  const stats = useLocal(ready.stats);
   const summary = useMemo(
     () =>
-      ready.stats.total === 0 ? null : (
-        <SummaryBody s={ready.stats} urls={ready.urls}>
+      stats.total === 0 ? null : (
+        <SummaryBody s={stats} urls={ready.urls}>
           <ShareButton />
           <div className="actions">
             <StartButton label="Recount" fresh quiet />
@@ -20,12 +29,12 @@ export function WrappedView({ ready }: { ready: Ready }) {
           </div>
         </SummaryBody>
       ),
-    [ready],
+    [stats, ready.urls],
   );
   if (!summary) {
     return (
       <main className="status">
-        <h1 className="head status-title">Nothing from {ready.stats.year} yet</h1>
+        <h1 className="head status-title">Nothing from {stats.year} yet</h1>
         <p className="lede">
           Slack search didn&apos;t find any messages you sent this year. Post something and come back.
         </p>
@@ -36,7 +45,7 @@ export function WrappedView({ ready }: { ready: Ready }) {
       </main>
     );
   }
-  return <Story stats={ready.stats} urls={ready.urls} ranks={ready.ranks} summary={summary} />;
+  return <Story stats={stats} urls={ready.urls} ranks={ready.ranks} nearby={ready.nearby} summary={summary} />;
 }
 
 function ShareButton() {
@@ -47,7 +56,10 @@ function ShareButton() {
   async function make() {
     setState("busy");
     try {
-      const res = await fetch("/api/share", { method: "POST" });
+      const res = await fetch("/api/share", {
+        method: "POST",
+        body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+      });
       if (!res.ok) throw new Error();
       setLink(`${location.origin}/s/${((await res.json()) as { id: string }).id}`);
       setState("idle");

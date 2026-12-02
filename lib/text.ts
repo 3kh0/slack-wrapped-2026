@@ -45,6 +45,8 @@ export function display(text: string): string {
     .replace(/<#[A-Z0-9]+\|([^>]*)>/g, "#$1")
     .replace(/<@[A-Z0-9]+\|([^>]*)>/g, "@$1")
     .replace(/<@[A-Z0-9]+>/g, "@someone")
+    .replace(/<#[A-Z0-9]+>/g, "#channel")
+    .replace(/<!(here|channel|everyone)(\|[^>]*)?>/g, "@$1")
     .replace(/<(https?:[^|>]+)\|([^>]+)>/g, "$2")
     .replace(/<(https?:[^>]+)>/g, "$1")
     .replace(/&amp;/g, "&")

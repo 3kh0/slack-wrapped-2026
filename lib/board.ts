@@ -1,5 +1,6 @@
 import type { Stats } from "./stats";
-import { keys, listKeys, removeMany, writeJson } from "./store";
+import type { Result } from "@/workflows/steps";
+import { keys, listKeys, readJson, removeMany, writeJson } from "./store";
 
 // everyone's scores live in blob pathnames (board/<year>/<uid>/<messages>-<streak>-<upvotes>) so one list call reads the whole board
 export const METRICS = ["messages", "streak", "upvotes"] as const;
@@ -65,4 +66,31 @@ export function rank(b: Map<string, Scores>, uid: string, mine: Scores): Ranks {
 
 export async function ranksFor(uid: string, s: Stats): Promise<Ranks> {
   return rank(await board().catch(() => new Map()), uid, scoresOf(s));
+}
+
+export type Row = { rank: number; name: string; avatar: string | null; score: number; you: boolean };
+
+// the people either side of you on the messages board, so the slide shows your corner of it
+export async function nearby(uid: string, s: Stats, span = 2): Promise<Row[]> {
+  const mine = scoresOf(s).messages;
+  if (mine === undefined) return [];
+  const b = new Map(await board().catch(() => new Map<string, Scores>()));
+  b.set(uid, { messages: mine });
+  const sorted = [...b]
+    .flatMap(([id, sc]) => (sc.messages === undefined ? [] : [{ id, score: sc.messages }]))
+    .sort((a, c) => c.score - a.score || a.id.localeCompare(c.id));
+  const size = span * 2 + 1;
+  const start = Math.max(0, Math.min(sorted.findIndex((x) => x.id === uid) - span, sorted.length - size));
+  return Promise.all(
+    sorted.slice(start, start + size).map(async (x) => {
+      const who = x.id === uid ? s.user : (await readJson<Result>(keys.result(x.id)).catch(() => null))?.stats.user;
+      return {
+        rank: sorted.findIndex((y) => y.score === x.score) + 1,
+        name: who?.name ?? "Someone",
+        avatar: who?.avatar ?? null,
+        score: x.score,
+        you: x.id === uid,
+      };
+    }),
+  );
 }

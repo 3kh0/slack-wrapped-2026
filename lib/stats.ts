@@ -1,3 +1,4 @@
+import { argmax, localizer, timed, type Local, type Pulse } from "./rhythm";
 import { clean, display, emojiIn, interestingWords, swearsIn, wordsIn } from "./text";
 import type { ChannelInfo, Dataset, Kind, Msg, VoteSide } from "./types";
 import { VOTE_THRESHOLD } from "./votes";
@@ -77,38 +78,10 @@ export type Stats = {
   snippets: Snippet[];
   // the same, from your top channel only
   channelSnippets: Snippet[];
+  pulse?: Pulse;
 };
 
-type Local = { year: number; month: number; date: string; hour: number; weekday: number };
-
-const WEEKDAYS: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
-
-function localizer(tz: string): (ts: number) => Local {
-  let fmt: Intl.DateTimeFormat;
-  const opts: Intl.DateTimeFormatOptions = {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    weekday: "short",
-    hourCycle: "h23",
-  };
-  try {
-    fmt = new Intl.DateTimeFormat("en-US", { ...opts, timeZone: tz });
-  } catch {
-    fmt = new Intl.DateTimeFormat("en-US", { ...opts, timeZone: "UTC" });
-  }
-  return (ts) => {
-    const p = Object.fromEntries(fmt.formatToParts(new Date(ts * 1000)).map((x) => [x.type, x.value]));
-    return {
-      year: Number(p.year),
-      month: Number(p.month) - 1,
-      date: `${p.year}-${p.month}-${p.day}`,
-      hour: Number(p.hour) % 24,
-      weekday: WEEKDAYS[p.weekday] ?? 0,
-    };
-  };
-}
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 class Tally {
   m = new Map<string, number>();
@@ -124,21 +97,6 @@ class Tally {
   get size() {
     return this.m.size;
   }
-}
-
-const argmax = (xs: number[]) => xs.reduce((best, x, i) => (x > xs[best] ? i : best), 0);
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const dayNum = (date: string) => Date.parse(`${date}T00:00:00Z`) / 864e5;
-
-export function longestRun(dates: string[]): number {
-  const days = [...new Set(dates.map(dayNum))].sort((a, b) => a - b);
-  let best = 0;
-  let run = 0;
-  for (let i = 0; i < days.length; i++) {
-    run = i > 0 && days[i] - days[i - 1] === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  return best;
 }
 
 function highlight(side: VoteSide | undefined, local: (ts: number) => Local): VoteHighlight | null {
@@ -232,24 +190,20 @@ function more(data: Dataset, total: number, posted: Set<string>, local: (ts: num
 export function computeStats(data: Dataset, now = new Date()): Stats {
   const local = localizer(data.me.tz);
   const total = sum(data.strata.map((s) => s.total));
-  const weighted: { msg: Msg; w: number; at: Local }[] = [];
+  const weighted: { msg: Msg; w: number }[] = [];
   for (const s of data.strata) {
     if (!s.messages.length) continue;
     const w = s.total / s.messages.length;
-    for (const msg of s.messages) weighted.push({ msg, w, at: local(msg.ts) });
+    for (const msg of s.messages) weighted.push({ msg, w });
   }
   const sampleWeight = sum(weighted.map((x) => x.w)) || 1;
   const share = (pred: (x: (typeof weighted)[number]) => boolean) =>
     sum(weighted.filter(pred).map((x) => x.w)) / sampleWeight;
 
-  const months = Array(12).fill(0);
-  const hours = Array(24).fill(0);
-  const weekdays = Array(7).fill(0);
   const channels = new Tally();
   const allChannels = new Set<string>();
   const emoji = new Tally();
   const words = new Tally();
-  const days = new Tally();
   let wordCount = 0;
   let emojiCount = 0;
   let longest: { words: number; channel: string | null } | null = null;
@@ -260,11 +214,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
   const swears = new Tally();
   let swore = 0;
 
-  for (const { msg, w, at } of weighted) {
-    if (data.complete) months[at.month] += w;
-    hours[at.hour] += w;
-    weekdays[at.weekday] += w;
-    days.add(at.date);
+  for (const { msg, w } of weighted) {
     allChannels.add(msg.channelId);
     if (msg.kind === "public") (channels.add(msg.channelName, w), postedPublic.add(msg.channelId));
     // once per message, so one message spamming an emoji can't swamp a sampled estimate
@@ -282,7 +232,20 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     if (/<https?:/.test(msg.text)) links += w;
     for (const [, id] of msg.text.matchAll(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g)) if (id !== data.me.id) people.add(id);
   }
-  if (!data.complete) data.strata.forEach((s, i) => (months[i] = s.total));
+
+  const pulse: Pulse = data.strata
+    .filter((x) => x.messages.length)
+    .map((x) => ({
+      w: Math.round((x.total / x.messages.length) * 1000) / 1000,
+      ts: x.messages.map((m) => Math.floor(m.ts)),
+    }));
+  const { firstDate, ...time } = timed(pulse, data.me.tz, data.complete);
+  const months =
+    time.months ??
+    Object.assign(
+      Array(12).fill(0),
+      data.strata.map((x) => x.total),
+    );
 
   const reactions = new Tally();
   for (const r of data.reactions) for (const name of r.names) reactions.add(name.split("::")[0]);
@@ -292,7 +255,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     null,
   );
   const firstMessage = earliest && {
-    date: earliest.at.date,
+    date: firstDate ?? "",
     channel: earliest.msg.kind === "public" ? earliest.msg.channelName : null,
     text: earliest.msg.kind === "public" ? display(earliest.msg.text).slice(0, 280) : null,
   };
@@ -300,7 +263,6 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
   const yearStart = Date.UTC(data.year, 0, 1);
   const yearEnd = Date.UTC(data.year + 1, 0, 1);
   const elapsedDays = Math.max(1, Math.ceil((Math.min(now.getTime(), yearEnd) - yearStart) / 864e5));
-  const topDay = days.top(1)[0];
 
   const kindShare = {
     public: share((x) => x.msg.kind === "public"),
@@ -308,8 +270,6 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     dm: share((x) => x.msg.kind === "dm"),
     group: share((x) => x.msg.kind === "group"),
   };
-  const nightShare = share((x) => x.at.hour < 5);
-  const weekendShare = share((x) => x.at.weekday >= 5);
   const threadShare = share((x) => x.msg.thread);
   const avgWords = weighted.length ? wordCount / sampleWeight : 0;
 
@@ -319,14 +279,9 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     complete: data.complete,
     total,
     perDay: total / elapsedDays,
-    months: months.map(Math.round),
-    busiestMonth: argmax(months),
-    hours: hours.map(Math.round),
-    peakHour: argmax(hours),
-    nightShare,
-    weekdays: weekdays.map(Math.round),
-    busiestWeekday: argmax(weekdays),
-    weekendShare,
+    ...time,
+    months,
+    busiestMonth: time.busiestMonth ?? argmax(months),
     topChannels: data.channelTotals ? exactTop(data.channelTotals) : channels.top(5),
     topChannelsExact: data.complete || !!data.channelTotals,
     channelInfo: {},
@@ -341,9 +296,6 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     avgWords,
     longest,
     firstMessage,
-    activeDays: days.size,
-    longestStreak: data.complete ? longestRun([...days.m.keys()]) : null,
-    busiestDay: data.complete && topDay ? { date: topDay.name, count: topDay.count } : null,
     votes: { up: highlight(data.votes?.up, local), down: highlight(data.votes?.down, local) },
     more: more(data, total, postedPublic, local),
     snippets: snippets(
@@ -351,6 +303,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
       48,
     ),
     channelSnippets: [],
+    pulse,
     swears: weighted.length
       ? { messages: Math.round(swore), share: swore / sampleWeight, top: swears.top(1)[0]?.name ?? null }
       : null,

@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ranksFor } from "@/lib/board";
+import { nearby, ranksFor } from "@/lib/board";
 import { jobState, startJob } from "@/lib/jobs";
 import { getSession } from "@/lib/session";
 import { Failed, Processing } from "./Status";
@@ -18,8 +18,8 @@ export default async function WrappedPage() {
     job = { state: "running", since: Date.now() };
   }
   if (job.state === "ready") {
-    const ranks = await ranksFor(s.userId, job.result.stats);
-    return <WrappedView ready={{ ...job.result, ranks }} />;
+    const [ranks, near] = await Promise.all([ranksFor(s.userId, job.result.stats), nearby(s.userId, job.result.stats)]);
+    return <WrappedView ready={{ ...job.result, ranks, nearby: near }} />;
   }
   if (job.state === "failed") return <Failed message={job.message} />;
   return <Processing since={job.since} />;

@@ -161,6 +161,7 @@ button {
   width: 100%;
   overflow: hidden;
   container-type: inline-size;
+  flex-shrink: 0;
 }
 
 .fit > span {
@@ -553,6 +554,44 @@ button {
   .langs i::after {
     animation: none;
   }
+}
+
+.ranked.board li {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+
+.ranked.board .who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-height: 760px) {
+  .ranked.board li:first-child:not(.you),
+  .ranked.board li:last-child:not(.you) {
+    display: none;
+  }
+}
+
+.ranked.board .you {
+  font-weight: 700;
+}
+
+.ranked.board .n:first-child {
+  min-width: 2.6em;
+}
+
+.pfp {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
 }
 
 .ranked .yours {

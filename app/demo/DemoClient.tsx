@@ -10,6 +10,13 @@ const NOW = new Date(Date.UTC(YEAR, 11, 31));
 const URLS = Object.fromEntries(
   ["upvote", "downvote", "yay"].map((n) => [n, `https://cachet.hackclub.com/emojis/${n}/r`]),
 );
+const NEARBY = [
+  { rank: 36, name: "Orpheus", score: 9120, you: false },
+  { rank: 37, name: "Heidi", score: 9040, you: false },
+  { rank: 38, name: "You", score: 8890, you: true },
+  { rank: 39, name: "Fiona", score: 8412, you: false },
+  { rank: 40, name: "Dino", score: 8300, you: false },
+].map((r) => ({ ...r, avatar: "https://assets.hackclub.com/icon-square.svg" }));
 const RANKS = { messages: { rank: 38, of: 412 }, streak: { rank: 12, of: 412 }, upvotes: { rank: 21, of: 167 } };
 
 export function DemoClient() {
@@ -38,5 +45,5 @@ export function DemoClient() {
     ),
     [stats],
   );
-  return <Story stats={stats} urls={URLS} ranks={RANKS} summary={summary} />;
+  return <Story stats={stats} urls={URLS} ranks={RANKS} nearby={NEARBY} summary={summary} />;
 }
