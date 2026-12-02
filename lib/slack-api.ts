@@ -2,6 +2,7 @@ import { toCandidate, toMsg, toReacted, type SlackMatch, type SlackReactionItem 
 import { slack, SlackError } from "./slack";
 import type { Candidate, Me, ReactedPage, ReactionPage, SearchPage } from "./types";
 import type { Range } from "./collect";
+import { log } from "./log";
 
 type Profile = { display_name?: string; real_name?: string; image_192?: string; image_512?: string };
 type UserInfo = { user: { id: string; name: string; real_name?: string; tz?: string; profile?: Profile } };
@@ -37,7 +38,14 @@ export async function searchPage(token: string, userId: string, q: Range & { pag
 type ReactionsResponse = { items: SlackReactionItem[]; response_metadata?: { next_cursor?: string } };
 
 export async function reactionsPage(token: string, userId: string, cursor?: string): Promise<ReactionPage> {
-  const r = await slack<ReactionsResponse>("reactions.list", { full: true, limit: 200, cursor }, token);
+  const r = await slack<ReactionsResponse>("reactions.list", { full: true, limit: 200, cursor }, token).catch((e) => {
+    if (cursor && e instanceof SlackError && e.code === "invalid_cursor") {
+      log("slack.cursor_rejected", { method: "reactions.list", user: userId });
+      return null;
+    }
+    throw e;
+  });
+  if (!r) return { items: [], cutShort: true };
   return {
     items: r.items.map((i) => toReacted(i, userId)).filter((x) => x !== null),
     next: r.response_metadata?.next_cursor || undefined,

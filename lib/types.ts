@@ -13,7 +13,7 @@ export type Msg = {
 export type Me = { id: string; name: string; avatar: string | null; tz: string };
 export type SearchPage = { total: number; pages: number; messages: Msg[] };
 export type Reacted = { ts: number; names: string[] };
-export type ReactionPage = { items: Reacted[]; next?: string };
+export type ReactionPage = { items: Reacted[]; next?: string; cutShort?: true };
 
 export type Stratum = { label: string; total: number; messages: Msg[] };
 

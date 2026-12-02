@@ -118,7 +118,7 @@ export async function collect(api: Api, opts: CollectOptions): Promise<Dataset> 
     reactions.push(...inYear);
     cursor = r.next;
     if (!cursor) {
-      reactionsComplete = true;
+      reactionsComplete = !r.cutShort;
       break;
     }
     // reactions.list is newest first and has no reaction time, so message ts stands in for it
