@@ -1,8 +1,11 @@
 # Hack Club Slack Wrapped
 
-The season of wraps is here! Spotify, Youtube, hell even Apple Music have their own year in review, so why not Slack? Hack Club Slack Wrapped is our take for the Slack! It's a fun little project that gives you a recap of your year on the Hack Club Slack
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ribbons-dark.png">
+  <img src="assets/ribbons-light.png" alt="Orange, yellow and blue ribbons with confetti" width="100%">
+</picture>
 
-A Spotify Wrapped style recap of your year on the Hack Club Slack. You sign in with Slack and get a story of your year: how much you posted, your busiest month, your favorite channels, the hour you're most active, your top emoji, and your longest streak. You can share a summary card with a link.
+Tis the season of wraps! Spotify, Youtube, hell even Apple Music have their own year in review, so why not Slack? Hack Club Slack Wrapped is our take for the Slack! It includes a handy sharing feature so you can show off your stats to your friends, and a few fun little easter eggs for those with _exceptional_ stats. The site is open source, so you can even run your own if you want to see your own stats without sending them to us!
 
 ## How it works
 
