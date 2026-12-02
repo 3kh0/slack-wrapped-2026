@@ -69,9 +69,12 @@ async function pool<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): P
 type CachetEmoji = { name: string; alias: string | null; imageUrl: string | null };
 
 // cachet mirrors the workspace's custom emoji, so no slack token or emoji.list call is needed
-export async function emojiImages(names: string[]): Promise<Record<string, string>> {
+export async function emojiImages(names: string[], onMiss?: (e: unknown) => void): Promise<Record<string, string>> {
   const found = await pool(names, 8, async (name) => {
-    const e = await getJson<CachetEmoji>(`${CACHET()}/emojis/${encodeURIComponent(name)}`).catch(() => null);
+    const e = await getJson<CachetEmoji>(`${CACHET()}/emojis/${encodeURIComponent(name)}`).catch((err) => {
+      onMiss?.(err);
+      return null;
+    });
     return [name, e?.imageUrl] as const;
   });
   return Object.fromEntries(found.filter((e): e is readonly [string, string] => Boolean(e[1])));
@@ -86,9 +89,12 @@ type FlaronChannel = {
   is_archived?: boolean;
 };
 
-export async function channelInfo(ids: string[], uid: string): Promise<ChannelInfo[]> {
+export async function channelInfo(ids: string[], uid: string, onMiss?: (e: unknown) => void): Promise<ChannelInfo[]> {
   const found = await pool(ids, 5, (id) =>
-    getJson<FlaronChannel>(`${FLARON()}/channel/${encodeURIComponent(id)}`).catch(() => null),
+    getJson<FlaronChannel>(`${FLARON()}/channel/${encodeURIComponent(id)}`).catch((err) => {
+      onMiss?.(err);
+      return null;
+    }),
   );
   return found
     .filter((c): c is FlaronChannel => !!c?.name && !!c.created)

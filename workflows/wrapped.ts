@@ -1,6 +1,7 @@
 import { experimental_rateLimit, setAttributes } from "workflow";
 import { collect, yearRange, type Api } from "@/lib/collect";
 import { channelCandidates } from "@/lib/stats";
+import { failed } from "@/lib/log";
 import type { Dataset } from "@/lib/types";
 import { countVotes, scanVotes, type VoteApi } from "@/lib/votes";
 import {
@@ -32,8 +33,6 @@ const gated = async <T>(key: string, app: number, tier: 2 | 3, fn: () => Promise
   fn()
 );
 
-const failed = (e: unknown) => `failed: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200);
-
 export async function buildWrapped(sealed: string, userId: string, origin: string, year: number, app = 0) {
   "use workflow";
   const range = yearRange(year);
@@ -43,12 +42,16 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     phase = p;
     await setAttributes({ phase: p });
   };
-  await setAttributes({ app: String(app), year: String(year) });
+  await setAttributes({ app: String(app), year: String(year), user: userId });
   const votes: VoteApi = {
     reacted: (emoji, r, page) => gated("slack-search", app, 2, () => fetchReacted(sealed, emoji, r, page)),
     count: (c, emoji) => gated("slack-reactions-get", app, 3, () => fetchCount(sealed, c, emoji)),
   };
-  const total = (filter: string) => gated("slack-search", app, 2, () => fetchTotal(sealed, filter).catch(() => null));
+  // optional lookups come back null on failure and leave a <key>From attribute, since the run still completes without them
+  const soft = <T>(key: string, p: Promise<T>) =>
+    p.catch(async (e) => (await setAttributes({ [`${key}From`]: failed(e) }), null));
+  const total = (key: string, filter: string) =>
+    gated("slack-search", app, 2, () => soft(key, fetchTotal(sealed, filter)));
 
   let data: Dataset;
   let scan: Awaited<ReturnType<typeof scanVotes>> | null = null;
@@ -71,17 +74,17 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     await at("extras");
     const prev = yearRange(year - 1);
     data.extras = {
-      lastYear: await total(`after:${prev.after} before:${prev.before}`),
-      firstEver: await gated("slack-search", app, 2, () => fetchFirstEver(sealed).catch(() => null)),
-      reacted: await total(`has:reaction after:${range.after} before:${range.before}`),
-      pinned: await total(`has:pin after:${range.after} before:${range.before}`),
-      links: await total(`has:link after:${range.after} before:${range.before}`),
+      lastYear: await total("lastYear", `after:${prev.after} before:${prev.before}`),
+      firstEver: await gated("slack-search", app, 2, () => soft("firstEver", fetchFirstEver(sealed))),
+      reacted: await total("reacted", `has:reaction after:${range.after} before:${range.before}`),
+      pinned: await total("pinned", `has:pin after:${range.after} before:${range.before}`),
+      links: await total("links", `has:link after:${range.after} before:${range.before}`),
     };
     const candidates = channelCandidates(data);
     if (candidates.length) {
       const totals: Record<string, number> = {};
       for (const name of candidates) {
-        const n = await total(`in:#${name} after:${range.after} before:${range.before}`);
+        const n = await total("channelTotals", `in:#${name} after:${range.after} before:${range.before}`);
         if (n === null) break;
         totals[name] = n;
       }

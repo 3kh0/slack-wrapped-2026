@@ -1,8 +1,8 @@
-import { FatalError, getStepMetadata, RetryableError } from "workflow";
+import { FatalError, getStepMetadata, RetryableError, setAttributes } from "workflow";
 import type { Range } from "@/lib/collect";
 import { serverConfig } from "@/lib/config";
 import { seal, unseal } from "@/lib/crypto";
-import { log } from "@/lib/log";
+import { brief, failed, log } from "@/lib/log";
 import { slack, SlackError } from "@/lib/slack";
 import { channelInfo, emojiImages, hackatime, memberOf } from "@/lib/outside";
 import { unicodeEmoji } from "@/lib/emoji";
@@ -23,7 +23,8 @@ async function open(sealed: string): Promise<Grant> {
   return g;
 }
 
-const brief = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200);
+// a run can complete with a slide missing, so each fallback leaves a <key>From attribute on the run
+const note = (key: string, value: string) => setAttributes({ [`${key}From`]: value.slice(0, 200) }).catch(() => {});
 
 // logs the failure with the step id and attempt, which the workflow's own error data loses once retention deletes it
 async function call<T>(method: string, user: string, fn: () => Promise<T>): Promise<T> {
@@ -60,7 +61,9 @@ export async function fetchSearch(sealed: string, q: Range & { page: number }) {
 
 export async function fetchReactions(sealed: string, cursor?: string) {
   "use step";
-  return withGrant("reactions.list", sealed, (g) => reactionsPage(g.token, g.userId, cursor));
+  const page = await withGrant("reactions.list", sealed, (g) => reactionsPage(g.token, g.userId, cursor));
+  if (page.cutShort) await note("reactions", "cut short: invalid_cursor");
+  return page;
 }
 
 export async function fetchReacted(sealed: string, emoji: string, q: Range, page: number) {
@@ -81,12 +84,12 @@ export async function fetchFirstEver(sealed: string) {
 // these two are other people's services, so a bad day there just drops the slide
 export async function fetchMemberOf(userId: string) {
   "use step";
-  return memberOf(userId).catch(() => null);
+  return memberOf(userId).catch(async (e) => (await note("memberOf", failed(e)), null));
 }
 
 export async function fetchHackatime(userId: string, year: number) {
   "use step";
-  return hackatime(userId, year).catch(() => null);
+  return hackatime(userId, year).catch(async (e) => (await note("hackatime", failed(e)), null));
 }
 
 export async function fetchCount(sealed: string, c: Candidate, emoji: string) {
@@ -113,7 +116,10 @@ async function save(g: Grant, data: Dataset, now: number) {
   const names = [
     ...new Set([...[...stats.topEmoji, ...stats.topReactions].map((e) => e.name.split("::")[0]), ...voted, ...floated]),
   ];
-  const urls = await emojiImages(names.filter((n) => !unicodeEmoji(n)));
+  const custom = names.filter((n) => !unicodeEmoji(n));
+  const emojiMisses: unknown[] = [];
+  const urls = await emojiImages(custom, (e) => emojiMisses.push(e));
+  if (emojiMisses.length) await note("emoji", `${emojiMisses.length} of ${custom.length} ${failed(emojiMisses[0])}`);
   const ids = new Map(
     [
       ...(data.memberOf ?? []),
@@ -124,9 +130,12 @@ async function save(g: Grant, data: Dataset, now: number) {
     ].map((c) => [c.name, c.id]),
   );
   const top = stats.topChannels.map((c) => ids.get(c.name)).filter((id): id is string => !!id);
-  stats.channelInfo = Object.fromEntries((await channelInfo(top, g.userId).catch(() => [])).map((c) => [c.name, c]));
+  const infoMisses: unknown[] = [];
+  const info = await channelInfo(top, g.userId, (e) => infoMisses.push(e)).catch((e) => (infoMisses.push(e), []));
+  if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
+  stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
-  if (stats.total > 0) await record(g.userId, stats).catch(() => {});
+  if (stats.total > 0) await record(g.userId, stats).catch((e) => note("board", failed(e)));
   await remove(keys.failure(g.userId));
 }
 
