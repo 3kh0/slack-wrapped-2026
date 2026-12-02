@@ -37,7 +37,8 @@ async function call<T>(method: string, user: string, fn: () => Promise<T>): Prom
     else log("step.error", { ...at, error: brief(e) });
     if (e instanceof SlackError && e.status === 429)
       throw new RetryableError("slack rate limit", { retryAfter: (e.retryAfter ?? 30) * 1000 });
-    if (e instanceof SlackError && e.status === 401) throw new FatalError(`slack rejected the token: ${e.code}`);
+    if (e instanceof SlackError && (e.status === 401 || e.code === "missing_scope"))
+      throw new FatalError(`slack rejected the token: ${e.code}`);
     throw e;
   }
 }
