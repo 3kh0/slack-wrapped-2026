@@ -45,7 +45,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
       <p className="landing-foot">
         By signing in, you give this site permission to search your messages which includes your private messages and
         channels. We only keep the summary of your activity, and a few dozen of your public messages to show back to
-        you. We delete the rest as soon as the counting is done. This service is operated by a member of Hack Club HQ.
+        you. We delete the rest as soon as the counting is done. This service is operated by a member of Hack Club HQ
+        and is open source on <a href="https://github.com/3kh0/slack-wrapped-2026">GitHub</a>, your data is only used to
+        generate your wrapped.
       </p>
     </main>
   );
