@@ -47,6 +47,14 @@ export type Dataset = {
   hackatime?: Hackatime | null;
   // exact message counts from search for the channels the sample ranked highest
   channelTotals?: Record<string, number>;
+  channelPeels?: Peel[];
+};
+
+// one round of resampling with the counted channels excluded; leaked counts excluded messages that came back anyway
+export type Peel = {
+  excluded: number;
+  pages: { month: string; page: number; left: number; fetched: number; leaked: number }[];
+  found: string[];
 };
 
 export type Extras = {

@@ -10,6 +10,7 @@ const local = (key: string) => join(/*turbopackIgnore: true*/ process.env.STORE_
 export const keys = {
   result: (uid: string) => `results/${YEAR}/${uid}.json`,
   failure: (uid: string) => `failures/${YEAR}/${uid}.json`,
+  debug: (uid: string) => `debug/${YEAR}/${uid}.json`,
   bot: "bot-token.json",
   share: (id: string) => `shares/${id}.json`,
   board: `board/${YEAR}/`,

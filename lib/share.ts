@@ -1,5 +1,5 @@
 import type { Rank } from "./board";
-import type { Stats } from "./stats";
+import { publicTop, type Stats } from "./stats";
 
 export type ShareCard = {
   v: 1;
@@ -26,7 +26,7 @@ export function toShareCard(s: Stats, emojiUrls: Record<string, string>): ShareC
     avatar: s.user.avatar,
     year: s.year,
     total: s.total,
-    topChannel: s.topChannels[0]?.name ?? null,
+    topChannel: publicTop(s),
     channelCount: s.channelCount,
     peakHour: s.peakHour,
     busiestMonth: s.busiestMonth,

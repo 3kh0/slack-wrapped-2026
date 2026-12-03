@@ -35,6 +35,15 @@ export async function searchPage(token: string, userId: string, q: Range & { pag
   return { total: r.messages.total, pages: r.messages.paging?.pages ?? 1, messages: r.messages.matches.map(toMsg) };
 }
 
+export async function searchFiltered(token: string, userId: string, filter: string, page: number): Promise<SearchPage> {
+  const r = await slack<SearchResponse>(
+    "search.messages",
+    { query: `from:<@${userId}> ${filter}`, count: 100, page, sort: "timestamp", sort_dir: "asc" },
+    token,
+  );
+  return { total: r.messages.total, pages: r.messages.paging?.pages ?? 1, messages: r.messages.matches.map(toMsg) };
+}
+
 type ReactionsResponse = { items: SlackReactionItem[]; response_metadata?: { next_cursor?: string } };
 
 export async function reactionsPage(token: string, userId: string, cursor?: string): Promise<ReactionPage> {

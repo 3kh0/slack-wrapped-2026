@@ -8,7 +8,6 @@ import { siGithub } from "simple-icons";
 import { langIcon } from "@/lib/langs";
 import { SONG, SoundToggle, useMusic } from "./Music";
 import { unicodeEmoji } from "@/lib/emoji";
-import { bleep } from "@/lib/text";
 import { date, hour, MONTHS, num, pct, WEEKDAYS } from "@/lib/format";
 import type { Metric, Ranks, Row } from "@/lib/board";
 import type { Snippet, Stats, VoteHighlight } from "@/lib/stats";
@@ -89,7 +88,13 @@ function Langs({ langs }: { langs: { name: string; hours: number }[] }) {
 }
 
 function Vote({ v, name, urls, verb }: { v: VoteHighlight; name: string; urls: Record<string, string>; verb: string }) {
-  const where = v.channel ? `in #${v.channel}` : "somewhere private";
+  const where = v.channel
+    ? `in #${v.channel}`
+    : v.kind === "dm"
+      ? "in a DM"
+      : v.kind === "group"
+        ? "in a group DM"
+        : "somewhere private";
   return (
     <div className="vote">
       <div className="vote-head">
@@ -852,6 +857,8 @@ export function buildSlides(
 
 export function SummaryBody({ s, urls, children }: { s: Stats; urls: Record<string, string>; children?: ReactNode }) {
   const emoji = s.topEmoji[0] ?? s.topReactions[0];
+  // the summary gets screenshotted and shared, so it never names a private channel
+  const top = s.topChannels.find((c) => !c.private);
   return (
     <>
       <Fit text={`${s.user.name}'s ${s.year}`} face="head" max={0.16} />
@@ -862,7 +869,7 @@ export function SummaryBody({ s, urls, children }: { s: Stats; urls: Record<stri
         </div>
         <div>
           <dt>Top channel</dt>
-          <dd>{s.topChannels[0] ? `#${s.topChannels[0].name}` : "DMs"}</dd>
+          <dd>{top ? `#${top.name}` : "DMs"}</dd>
         </div>
         <div>
           <dt>Peak hour</dt>

@@ -1,11 +1,12 @@
 import { experimental_rateLimit, setAttributes } from "workflow";
 import { collect, yearRange, type Api } from "@/lib/collect";
-import { channelCandidates } from "@/lib/stats";
+import { countChannels } from "@/lib/channels";
 import { failed } from "@/lib/log";
 import type { Dataset } from "@/lib/types";
 import { countVotes, scanVotes, type VoteApi } from "@/lib/votes";
 import {
   fetchCount,
+  fetchFiltered,
   fetchFirstEver,
   fetchHackatime,
   fetchMe,
@@ -80,15 +81,19 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
       pinned: await total("pinned", `has:pin after:${range.after} before:${range.before}`),
       links: await total("links", `has:link after:${range.after} before:${range.before}`),
     };
-    const candidates = channelCandidates(data);
-    if (candidates.length) {
-      const totals: Record<string, number> = {};
-      for (const name of candidates) {
-        const n = await total("channelTotals", `in:#${name} after:${range.after} before:${range.before}`);
-        if (n === null) break;
-        totals[name] = n;
-      }
-      if (Object.keys(totals).length === candidates.length) data.channelTotals = totals;
+    await at("channels");
+    const ranked = await countChannels(
+      {
+        page: (filter, page) =>
+          gated("slack-search", app, 2, () => soft("channelPeel", fetchFiltered(sealed, filter, page))),
+        total: (filter) => total("channelTotals", filter),
+      },
+      data,
+      range,
+    );
+    if (ranked) {
+      data.channelTotals = ranked.totals;
+      data.channelPeels = ranked.peels;
     }
     await at("finish");
     data.memberOf = await fetchMemberOf(userId);

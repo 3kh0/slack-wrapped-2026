@@ -6,9 +6,18 @@ import { brief, failed, log } from "@/lib/log";
 import { slack, SlackError } from "@/lib/slack";
 import { channelInfo, emojiImages, hackatime, memberOf } from "@/lib/outside";
 import { unicodeEmoji } from "@/lib/emoji";
-import { firstEver, getMe, reactedPage, reactionCount, reactionsPage, searchPage, searchTotal } from "@/lib/slack-api";
+import {
+  firstEver,
+  getMe,
+  reactedPage,
+  reactionCount,
+  reactionsPage,
+  searchFiltered,
+  searchPage,
+  searchTotal,
+} from "@/lib/slack-api";
 import { record } from "@/lib/board";
-import { computeStats, type Stats } from "@/lib/stats";
+import { channelDebug, computeStats, type Stats } from "@/lib/stats";
 import { keys, readJson, remove, writeJson } from "@/lib/store";
 import { emojiIn } from "@/lib/text";
 import { DOWNVOTE, UPVOTE } from "@/lib/votes";
@@ -57,6 +66,11 @@ export async function fetchMe(sealed: string) {
 export async function fetchSearch(sealed: string, q: Range & { page: number }) {
   "use step";
   return withGrant("search.messages", sealed, (g) => searchPage(g.token, g.userId, q));
+}
+
+export async function fetchFiltered(sealed: string, filter: string, page: number) {
+  "use step";
+  return withGrant("search.messages:filtered", sealed, (g) => searchFiltered(g.token, g.userId, filter, page));
 }
 
 export async function fetchReactions(sealed: string, cursor?: string) {
@@ -135,6 +149,8 @@ async function save(g: Grant, data: Dataset, now: number) {
   if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
   stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
+  // names private channels, so only for local runs
+  if (process.env.WRAPPED_DEBUG) await writeJson(keys.debug(g.userId), channelDebug(data, stats));
   if (stats.total > 0) await record(g.userId, stats).catch((e) => note("board", failed(e)));
   await remove(keys.failure(g.userId));
 }

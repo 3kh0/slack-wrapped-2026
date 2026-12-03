@@ -32,7 +32,7 @@ export function toMsg(m: SlackMatch): Msg {
     text: m.text ?? "",
     channelId: m.channel?.id ?? "",
     // dm channel names are the other person's user id, which we never show
-    channelName: kind === "public" ? (m.channel?.name ?? "") : "",
+    channelName: kind === "public" || kind === "private" ? (m.channel?.name ?? "") : "",
     kind,
     thread,
     ...(thread ? { parent: Number(threadTs) } : {}),
@@ -52,7 +52,8 @@ export function toCandidate(
     channelId: msg.channelId,
     channelName: msg.channelName,
     kind: msg.kind,
-    permalink: msg.kind === "public" ? (m.permalink ?? null) : null,
+    // a permalink only opens for people who can already see the message
+    permalink: m.permalink ?? null,
     count: m.reactions ? (r?.count ?? 0) : null,
   };
 }
