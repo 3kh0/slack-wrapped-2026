@@ -1,5 +1,7 @@
 # Hack Club Slack Wrapped
 
+[![wraps made](https://img.shields.io/endpoint?url=https%3A%2F%2Fsummary.hackclub.com%2Fapi%2Fbadge)](https://summary.hackclub.com)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/ribbons-dark.png">
   <img src="assets/ribbons-light.png" alt="Orange, yellow and blue ribbons with confetti" width="100%">

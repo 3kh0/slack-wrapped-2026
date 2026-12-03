@@ -1,8 +1,19 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { Fit } from "@/components/Fit";
 import { Ribbons } from "@/components/Ribbons";
+import { wrappedCount } from "@/lib/board";
 import { YEAR } from "@/lib/config";
 import { getSession } from "@/lib/session";
+
+// a handful reads worse than saying nothing
+const MIN_SHOWN = 50;
+
+async function Joined() {
+  const n = await wrappedCount();
+  if (n < MIN_SHOWN) return null;
+  return <span className="joined">{n.toLocaleString("en-US")} Hack Clubbers already got theirs</span>;
+}
 
 const ERRORS: Record<string, string> = {
   denied: "Slack sign-in was cancelled. Try again when you're ready.",
@@ -34,9 +45,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </p>
         )}
         <div className="actions">
-          <a className="btn" href="/api/auth/slack">
-            Get my {YEAR} wrapped
-          </a>
+          <span className="cta">
+            <a className="btn" href="/api/auth/slack">
+              Get my {YEAR} wrapped
+            </a>
+            <Suspense>
+              <Joined />
+            </Suspense>
+          </span>
           <a className="btn btn-quiet" href="/demo">
             See an example
           </a>

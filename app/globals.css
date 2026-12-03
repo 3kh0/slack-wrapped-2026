@@ -297,6 +297,58 @@ button {
   }
 }
 
+.cta {
+  position: relative;
+  display: inline-flex;
+}
+
+.actions:has(.joined) {
+  margin-top: 28px;
+}
+
+.joined {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 12px;
+  width: max-content;
+  max-width: 80vw;
+  padding: 6px 12px;
+  border-radius: var(--hc-radius-lg);
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: var(--hc-text-xs);
+  font-weight: var(--hc-weight-bold);
+  line-height: var(--hc-leading-snug);
+  box-shadow: var(--hc-shadow-sticker);
+  pointer-events: none;
+  transform: rotate(-3deg);
+  transform-origin: bottom left;
+  animation: pop 500ms var(--hc-ease-out) 300ms both;
+}
+
+.joined::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 20px;
+  border: 7px solid transparent;
+  border-top-color: var(--yellow);
+  border-bottom: 0;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) rotate(4deg) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .joined {
+    animation: none;
+  }
+}
+
 .btn-quiet {
   background: transparent;
   color: inherit;

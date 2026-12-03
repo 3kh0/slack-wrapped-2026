@@ -47,6 +47,10 @@ async function board(): Promise<Map<string, Scores>> {
   return b;
 }
 
+export async function wrappedCount(): Promise<number> {
+  return (await board().catch(() => new Map())).size;
+}
+
 export function rank(b: Map<string, Scores>, uid: string, mine: Scores): Ranks {
   const out: Ranks = {};
   for (const m of METRICS) {
