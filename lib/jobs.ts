@@ -51,6 +51,9 @@ export async function startJob(s: Session, origin: string, opts: { fresh?: boole
   }
 }
 
+// dpl_DN33tDcfRzwWTh2V9LMushkVfsj3 went live then; before it, top channels could only ever be public
+const PRIVATE_CHANNELS_SINCE = Date.parse("2026-12-03T03:39:43Z");
+
 // results saved before votes and facts existed lack them
 export async function readStoredResult(uid: string): Promise<Result | null> {
   const r = await readJson<Result>(keys.result(uid));
@@ -78,6 +81,7 @@ export async function readStoredResult(uid: string): Promise<Result | null> {
   r.stats.snippets = snip(r.stats.snippets);
   r.stats.channelSnippets = snip(r.stats.channelSnippets);
   r.stats.topChannelsExact ??= r.stats.complete;
+  if (r.at < PRIVATE_CHANNELS_SINCE) r.stats.topChannels = r.stats.topChannels.map((c) => ({ ...c, public: true }));
   r.stats.channelInfo ??= {};
   r.stats.facts ??= { questions: 0, links: 0, people: 0, longest: r.stats.longest?.words ?? 0 };
   return r;

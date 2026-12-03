@@ -47,6 +47,8 @@ export type Dataset = {
   hackatime?: Hackatime | null;
   // exact message counts from search for the channels the sample ranked highest
   channelTotals?: Record<string, number>;
+  // public or private for every channel in channelTotals, wherever it was found
+  channelKinds?: Record<string, Kind>;
   channelPeels?: Peel[];
 };
 

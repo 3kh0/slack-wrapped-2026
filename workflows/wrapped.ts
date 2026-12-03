@@ -93,6 +93,7 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     );
     if (ranked) {
       data.channelTotals = ranked.totals;
+      data.channelKinds = ranked.kinds;
       data.channelPeels = ranked.peels;
     }
     await at("finish");

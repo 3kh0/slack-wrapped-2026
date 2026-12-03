@@ -858,7 +858,7 @@ export function buildSlides(
 export function SummaryBody({ s, urls, children }: { s: Stats; urls: Record<string, string>; children?: ReactNode }) {
   const emoji = s.topEmoji[0] ?? s.topReactions[0];
   // the summary gets screenshotted and shared, so it never names a private channel
-  const top = s.topChannels.find((c) => !c.private);
+  const top = s.topChannels.find((c) => c.public);
   return (
     <>
       <Fit text={`${s.user.name}'s ${s.year}`} face="head" max={0.16} />

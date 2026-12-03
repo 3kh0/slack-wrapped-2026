@@ -1,6 +1,6 @@
 import { monthRange, type Range } from "./collect";
 import { channelCandidates } from "./stats";
-import type { Dataset, Peel, SearchPage } from "./types";
+import type { Dataset, Kind, Peel, SearchPage } from "./types";
 
 export interface ChannelApi {
   // a page of your messages matching the filter, or null when the search failed
@@ -20,7 +20,7 @@ export type ChannelOptions = {
   random?: () => number;
 };
 
-type Ref = { id: string; name: string };
+type Ref = { id: string; name: string; kind: Kind };
 
 const between = (r: Range) => `after:${r.after} before:${r.before}`;
 
@@ -32,16 +32,18 @@ export async function countChannels(
   data: Dataset,
   range: Range,
   opts: ChannelOptions = {},
-): Promise<{ totals: Record<string, number>; peels: Peel[] } | null> {
+): Promise<{ totals: Record<string, number>; kinds: Record<string, Kind>; peels: Peel[] } | null> {
   const { first = 10, rounds = 2, extraRounds = 1, pages = 2, perRound = 4, dms = 5 } = opts;
   const random = opts.random ?? Math.random;
   const totals: Record<string, number> = {};
+  const kinds: Record<string, Kind> = {};
   const counted = new Set<string>();
   const count = async (refs: Ref[]) => {
     for (const c of refs) {
       const n = await api.total(`in:<#${c.id}> ${between(range)}`);
       if (n === null) return false;
       totals[c.name] = n;
+      kinds[c.name] = c.kind;
       counted.add(c.id);
     }
     return true;
@@ -67,7 +69,7 @@ export async function countChannels(
     const without = excluded.map((id) => `-in:<#${id}>`).join(" ");
     const known = Object.values(totals).reduce((a, b) => a + b, 0) + loud.reduce((a, [, w]) => a + w, 0);
     const left = Math.max(0.02, 1 - known / Math.max(all, 1));
-    const seen = new Map<string, { name: string; n: number }>();
+    const seen = new Map<string, { name: string; kind: Kind; n: number }>();
     const peel: Peel = { excluded: excluded.length, pages: [], found: [] };
     const used = new Set<string>();
     // one query only reaches its first 100 pages, so pick a month by size and then a page inside it
@@ -85,22 +87,22 @@ export async function countChannels(
       let r = await api.page(filter, page);
       if (r && !r.messages.length && r.pages > 0)
         r = await api.page(filter, (page = 1 + Math.floor(random() * r.pages)));
-      if (!r) return { totals, peels };
+      if (!r) return { totals, kinds, peels };
       used.add(`${month.range.before}:${page}`);
       const leaked = r.messages.filter((m) => excluded.includes(m.channelId)).length;
       peel.pages.push({ month: month.range.before, page, left: r.total, fetched: r.messages.length, leaked });
       for (const m of r.messages)
         if (m.channelName && !counted.has(m.channelId))
-          seen.set(m.channelId, { name: m.channelName, n: (seen.get(m.channelId)?.n ?? 0) + 1 });
+          seen.set(m.channelId, { name: m.channelName, kind: m.kind, n: (seen.get(m.channelId)?.n ?? 0) + 1 });
     }
     const next = [...seen]
       .sort((a, b) => b[1].n - a[1].n)
       .slice(0, perRound)
-      .map(([id, s]) => ({ id, name: s.name }));
+      .map(([id, s]) => ({ id, name: s.name, kind: s.kind }));
     peel.found = next.map((c) => c.name);
     peels.push(peel);
     if (!next.length || !(await count(next))) break;
     if (round + 1 >= rounds && !next.some((c) => totals[c.name] >= fifth())) break;
   }
-  return { totals, peels };
+  return { totals, kinds, peels };
 }

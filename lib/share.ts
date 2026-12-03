@@ -2,7 +2,8 @@ import type { Rank } from "./board";
 import { publicTop, type Stats } from "./stats";
 
 export type ShareCard = {
-  v: 1;
+  // v1 cards picked their channel before visibility was tracked, so they get checked when read
+  v: 1 | 2;
   uid: string;
   name: string;
   avatar: string | null;
@@ -20,7 +21,7 @@ export type ShareCard = {
 export function toShareCard(s: Stats, emojiUrls: Record<string, string>): ShareCard {
   const e = s.topEmoji[0] ?? s.topReactions[0];
   return {
-    v: 1,
+    v: 2,
     uid: s.user.id,
     name: s.user.name,
     avatar: s.user.avatar,

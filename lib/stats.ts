@@ -3,7 +3,8 @@ import { clean, display, emojiIn, interestingWords, swearsIn, wordsIn } from "./
 import type { ChannelInfo, Dataset, Kind, Msg, VoteSide } from "./types";
 import { VOTE_THRESHOLD } from "./votes";
 
-export type Ranked = { name: string; count: number; private?: boolean };
+// public is only set when a search result said so; anything unflagged is treated as private
+export type Ranked = { name: string; count: number; public?: true };
 export type Snippet = { text: string; link: string | null };
 
 export type VoteHighlight = {
@@ -116,12 +117,12 @@ function highlight(side: VoteSide | undefined, local: (ts: number) => Local): Vo
 }
 
 // a sampled page is a run of consecutive messages, so one busy day can make a channel look far bigger than it is
-export function channelCandidates(data: Dataset, n = 10): { id: string; name: string }[] {
+export function channelCandidates(data: Dataset, n = 10): { id: string; name: string; kind: Kind }[] {
   if (data.complete) return [];
-  const ids = new Map(data.strata.flatMap((s) => s.messages.map((m) => [m.channelName, m.channelId])));
+  const seen = new Map(data.strata.flatMap((s) => s.messages.map((m) => [m.channelName, m])));
   return sampledChannels(data)
     .top(n)
-    .map((r) => ({ id: ids.get(r.name) ?? "", name: r.name }));
+    .map((r) => ({ id: seen.get(r.name)?.channelId ?? "", name: r.name, kind: seen.get(r.name)?.kind ?? "private" }));
 }
 
 function sampledChannels(data: Dataset): Tally {
@@ -163,7 +164,7 @@ export function channelDebug(data: Dataset, stats: Stats) {
 }
 
 // share cards and the summary can leave the app, so they only ever name a public channel
-export const publicTop = (s: Stats) => s.topChannels.find((c) => !c.private)?.name ?? null;
+export const publicTop = (s: Stats) => s.topChannels.find((c) => c.public)?.name ?? null;
 
 function exactTop(totals: Record<string, number>): Ranked[] {
   const t = new Tally();
@@ -242,7 +243,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     sum(weighted.filter(pred).map((x) => x.w)) / sampleWeight;
 
   const channels = new Tally();
-  const privateChannels = new Set<string>();
+  const kinds = new Map<string, Kind>(Object.entries(data.channelKinds ?? {}));
   const allChannels = new Set<string>();
   const emoji = new Tally();
   const words = new Tally();
@@ -260,7 +261,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     allChannels.add(msg.channelId);
     if (msg.channelName) channels.add(msg.channelName, w);
     if (msg.kind === "public") postedPublic.add(msg.channelId);
-    if (msg.kind === "private") privateChannels.add(msg.channelName);
+    if (msg.channelName && !kinds.has(msg.channelName)) kinds.set(msg.channelName, msg.kind);
     // once per message, so one message spamming an emoji can't swamp a sampled estimate
     const e = new Set(emojiIn(msg.text));
     emojiCount += e.size * w;
@@ -327,7 +328,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     months,
     busiestMonth: time.busiestMonth ?? argmax(months),
     topChannels: (data.channelTotals ? exactTop(data.channelTotals) : channels.top(5)).map((c) =>
-      privateChannels.has(c.name) ? { ...c, private: true } : c,
+      kinds.get(c.name) === "public" ? { ...c, public: true as const } : c,
     ),
     topChannelsExact: data.complete || !!data.channelTotals,
     channelInfo: {},
