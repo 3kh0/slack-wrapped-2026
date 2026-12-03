@@ -32,7 +32,8 @@ export type Candidate = {
 };
 export type ReactedPage = { total: number; pages: number; candidates: Candidate[] };
 export type VoteSide = { total: number; best: Candidate | null; checked: number };
-export type Votes = { up: VoteSide; down: VoteSide; countsFromSearch: boolean };
+// star is optional because results saved before it was counted lack it
+export type Votes = { up: VoteSide; down: VoteSide; star?: VoteSide; countsFromSearch: boolean };
 
 export type Dataset = {
   year: number;
@@ -43,7 +44,7 @@ export type Dataset = {
   reactionsComplete: boolean;
   votes?: Votes;
   // set between the first look at votes and the full count that runs after the DM
-  votesPending?: { up: number; down: number };
+  votesPending?: { up: number; down: number; star?: number };
   extras?: Extras;
   memberOf?: { id: string; name: string }[] | null;
   hackatime?: Hackatime | null;

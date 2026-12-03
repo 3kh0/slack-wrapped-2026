@@ -68,7 +68,8 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     // the bonus slides below are optional, so their failures are recorded and skipped
     try {
       scan = await scanVotes(votes, range);
-      if (scan.up.total + scan.down.total > 0) data.votesPending = { up: scan.up.total, down: scan.down.total };
+      if (scan.up.total + scan.down.total + scan.star.total > 0)
+        data.votesPending = { up: scan.up.total, down: scan.down.total, star: scan.star.total };
     } catch (e) {
       await setAttributes({ votesFrom: failed(e) });
     }
@@ -116,14 +117,14 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     await setAttributes({ notifyFrom: failed(e) });
   }
 
-  // finding the most upvoted message takes one reactions.get per candidate, so it runs after the DM and fills in later
+  // finding the most upvoted (and starred) message takes one reactions.get per candidate, so it runs after the DM and fills in later
   if (scan && data.votesPending) {
     await at("votes-count");
     try {
       data.votes = await countVotes(votes, range, scan, Number(process.env.VOTE_MAX_CANDIDATES ?? 200));
       await setAttributes({
         votesFrom: data.votes.countsFromSearch ? "search" : "reactions.get",
-        votesChecked: String(data.votes.up.checked + data.votes.down.checked),
+        votesChecked: String(data.votes.up.checked + data.votes.down.checked + (data.votes.star?.checked ?? 0)),
       });
     } catch (e) {
       await setAttributes({ votesFrom: failed(e) });

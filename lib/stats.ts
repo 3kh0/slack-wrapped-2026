@@ -27,7 +27,7 @@ export type More = {
   memberSince: string | null;
   reactedShare: number | null;
   pinned: number | null;
-  votesPending: { up: number; down: number } | null;
+  votesPending: { up: number; down: number; star?: number } | null;
   // public channels you're in, with the ones you posted in this year first
   memberOf: { name: string; posted: boolean }[] | null;
   lurking: number | null;
@@ -71,7 +71,7 @@ export type Stats = {
   activeDays: number;
   longestStreak: number | null;
   busiestDay: { date: string; count: number } | null;
-  votes: { up: VoteHighlight | null; down: VoteHighlight | null };
+  votes: { up: VoteHighlight | null; down: VoteHighlight | null; star?: VoteHighlight | null };
   facts: Facts;
   more: More;
   // messages with at least one swear in them, and the word you reached for most
@@ -354,7 +354,11 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     avgWords,
     longest,
     firstMessage,
-    votes: { up: highlight(data.votes?.up, local), down: highlight(data.votes?.down, local) },
+    votes: {
+      up: highlight(data.votes?.up, local),
+      down: highlight(data.votes?.down, local),
+      star: highlight(data.votes?.star, local),
+    },
     more: more(data, total, postedPublic, local),
     snippets: snippets(
       weighted.map((x) => x.msg),
