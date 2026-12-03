@@ -80,6 +80,21 @@ export async function emojiImages(names: string[], onMiss?: (e: unknown) => void
   return Object.fromEntries(found.filter((e): e is readonly [string, string] => Boolean(e[1])));
 }
 
+type CachetUser = { displayName: string; realName: string; imageUrl: string | null };
+
+// a user cachet hasn't fetched yet comes back 202 as a placeholder named "Unknown", so that counts as a miss
+export async function person(uid: string): Promise<{ name: string; avatar: string | null }> {
+  const res = await fetch(`${CACHET()}/users/${encodeURIComponent(uid)}`, {
+    signal: AbortSignal.timeout(10_000),
+    headers: { accept: "application/json" },
+  });
+  if (res.status !== 200) throw new Error(`cachet answered ${res.status}`);
+  const u = (await res.json()) as CachetUser;
+  const name = u.displayName || u.realName;
+  if (!name) throw new Error("cachet has no name");
+  return { name, avatar: u.imageUrl ?? null };
+}
+
 type FlaronChannel = {
   id: string;
   name: string;

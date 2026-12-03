@@ -605,7 +605,7 @@ export function buildSlides(
         <p className="lede">Your favorite person this year was</p>
         <Big text={fav.name} face="head" max={0.34} />
         <p className="lede">
-          You sent them {s.complete ? "" : "about "}
+          You sent them {fav.exact ? "" : "about "}
           {num(fav.count)} DMs. They must be pretty special!
         </p>
       </>,

@@ -4,7 +4,7 @@ import { serverConfig } from "@/lib/config";
 import { seal, unseal } from "@/lib/crypto";
 import { brief, failed, log } from "@/lib/log";
 import { slack, SlackError } from "@/lib/slack";
-import { channelInfo, emojiImages, hackatime, memberOf } from "@/lib/outside";
+import { channelInfo, emojiImages, hackatime, memberOf, person } from "@/lib/outside";
 import { unicodeEmoji } from "@/lib/emoji";
 import {
   firstEver,
@@ -148,12 +148,18 @@ async function save(g: Grant, data: Dataset, now: number) {
   const info = await channelInfo(top, g.userId, (e) => infoMisses.push(e)).catch((e) => (infoMisses.push(e), []));
   if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
   stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
-  // a raw user id means nothing on a slide, so a failed lookup drops it
+  // a raw user id means nothing on a slide, so a user nobody can find drops it
   if (stats.favorite) {
     const fav = stats.favorite;
-    stats.favorite = await getMe(g.token, fav.id)
-      .then((p) => ({ ...fav, name: p.name, avatar: p.avatar }))
-      .catch(async (e) => (await note("favorite", failed(e)), null));
+    const p = await person(fav.id).catch(async (e) => {
+      await note("favorite", failed(e));
+      // a 429 retries the step rather than saving the result without the slide
+      return call("users.info", g.userId, () => getMe(g.token, fav.id)).catch((e) => {
+        if (e instanceof RetryableError) throw e;
+        return null;
+      });
+    });
+    stats.favorite = p ? { ...fav, name: p.name, avatar: p.avatar } : null;
   }
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
   // names private channels, so only for local runs

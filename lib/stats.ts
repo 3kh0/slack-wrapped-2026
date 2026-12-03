@@ -77,7 +77,7 @@ export type Stats = {
   // messages with at least one swear in them, and the word you reached for most
   swears: { messages: number; share: number; top: string | null } | null;
   // who you dm'd most; name and avatar are looked up when the result is saved
-  favorite: { id: string; count: number; name?: string; avatar?: string | null } | null;
+  favorite: { id: string; count: number; exact: boolean; name?: string; avatar?: string | null } | null;
   // a few public-channel messages to float behind the total; never dms or private channels
   snippets: Snippet[];
   // the same, from your top channel only
@@ -160,6 +160,7 @@ export function channelDebug(data: Dataset, stats: Stats) {
     })),
     candidates: channelCandidates(data),
     channelTotals: data.channelTotals ?? null,
+    dmTotals: data.dmTotals ?? null,
     peels: data.channelPeels ?? null,
     topChannels: stats.topChannels,
   };
@@ -168,10 +169,16 @@ export function channelDebug(data: Dataset, stats: Stats) {
 // share cards and the summary can leave the app, so they only ever name a public channel
 export const publicTop = (s: Stats) => s.topChannels.find((c) => c.public)?.name ?? null;
 
-function exactTop(totals: Record<string, number>): Ranked[] {
+function favorite(data: Dataset, sampled: Tally): Stats["favorite"] {
+  const exact = data.dmTotals && Object.keys(data.dmTotals).length ? exactTop(data.dmTotals, 1) : null;
+  const top = (exact ?? sampled.top(1))[0];
+  return top ? { id: top.name, count: top.count, exact: data.complete || !!exact } : null;
+}
+
+function exactTop(totals: Record<string, number>, n = 5): Ranked[] {
   const t = new Tally();
   for (const [name, n] of Object.entries(totals)) if (n > 0) t.add(name, n);
-  return t.top(5);
+  return t.top(n);
 }
 
 // stable shuffle so the same data always floats the same messages
@@ -358,7 +365,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     swears: weighted.length
       ? { messages: Math.round(swore), share: swore / sampleWeight, top: swears.top(1)[0]?.name ?? null }
       : null,
-    favorite: peers.top(1).map((p) => ({ id: p.name, count: p.count }))[0] ?? null,
+    favorite: favorite(data, peers),
     facts: {
       questions: Math.round(questions),
       links: data.extras?.links ?? Math.round(links),

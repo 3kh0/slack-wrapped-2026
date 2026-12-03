@@ -52,6 +52,8 @@ export type Dataset = {
   // public or private for every channel in channelTotals, wherever it was found
   channelKinds?: Record<string, Kind>;
   channelPeels?: Peel[];
+  // exact message counts per dm partner by user id, for the dms the sample ranked highest
+  dmTotals?: Record<string, number>;
 };
 
 // one round of resampling with the counted channels excluded; leaked counts excluded messages that came back anyway
