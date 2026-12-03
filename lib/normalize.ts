@@ -36,6 +36,7 @@ export function toMsg(m: SlackMatch): Msg {
     kind,
     thread,
     ...(thread ? { parent: Number(threadTs) } : {}),
+    ...(kind === "dm" && m.channel?.name ? { peer: m.channel.name } : {}),
   };
 }
 

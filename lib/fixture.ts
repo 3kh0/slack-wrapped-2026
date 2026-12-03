@@ -59,6 +59,7 @@ export function demoDataset(year = 2026, seed = 7): Dataset {
         channelName,
         kind,
         thread: r() < 0.55,
+        ...(kind === "dm" ? { peer: "U0HEIDI" } : {}),
       });
     }
   }
