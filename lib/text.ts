@@ -54,7 +54,7 @@ export function display(text: string): string {
     .replace(/&gt;/g, ">");
 }
 
-// profanity only; slurs are left out on purpose so they're never counted or shown
+// not including slurs for uhhh reaons
 const SWEARS: [string, RegExp][] = [
   ["fuck", /^(mother)?(fuck|fuk|fck|fking|fkin)\w*$/],
   ["shit", /^(bull|horse|dip|ape)?shit\w*$/],
@@ -62,7 +62,6 @@ const SWEARS: [string, RegExp][] = [
   ["bitch", /^bitch\w*$/],
   ["ass", /^(ass|asses|asshole|assholes|dumbass|jackass|badass|smartass)$/],
   ["bastard", /^bastards?$/],
-  ["crap", /^(crap|craps|crappy)$/],
   ["piss", /^piss(ed|es|ing)?$/],
   ["dick", /^(dick|dicks|dickhead)$/],
   ["cunt", /^cunts?$/],
