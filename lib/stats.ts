@@ -76,6 +76,8 @@ export type Stats = {
   more: More;
   // messages with at least one swear in them, and the word you reached for most
   swears: { messages: number; share: number; top: string | null } | null;
+  // who you dm'd most; name and avatar are looked up when the result is saved
+  favorite: { id: string; count: number; name?: string; avatar?: string | null } | null;
   // a few public-channel messages to float behind the total; never dms or private channels
   snippets: Snippet[];
   // the same, from your top channel only
@@ -256,6 +258,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
   const postedPublic = new Set<string>();
   const swears = new Tally();
   let swore = 0;
+  const peers = new Tally();
 
   for (const { msg, w } of weighted) {
     allChannels.add(msg.channelId);
@@ -275,6 +278,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     if (sw.length) swore += w;
     for (const root of sw) swears.add(root, w);
     if (/<https?:/.test(msg.text)) links += w;
+    if (msg.peer && msg.peer !== data.me.id) peers.add(msg.peer, w);
     for (const [, id] of msg.text.matchAll(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g)) if (id !== data.me.id) people.add(id);
   }
 
@@ -354,6 +358,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     swears: weighted.length
       ? { messages: Math.round(swore), share: swore / sampleWeight, top: swears.top(1)[0]?.name ?? null }
       : null,
+    favorite: peers.top(1).map((p) => ({ id: p.name, count: p.count }))[0] ?? null,
     facts: {
       questions: Math.round(questions),
       links: data.extras?.links ?? Math.round(links),

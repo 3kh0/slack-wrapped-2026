@@ -148,6 +148,13 @@ async function save(g: Grant, data: Dataset, now: number) {
   const info = await channelInfo(top, g.userId, (e) => infoMisses.push(e)).catch((e) => (infoMisses.push(e), []));
   if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
   stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
+  // a raw user id means nothing on a slide, so a failed lookup drops it
+  if (stats.favorite) {
+    const fav = stats.favorite;
+    stats.favorite = await getMe(g.token, fav.id)
+      .then((p) => ({ ...fav, name: p.name, avatar: p.avatar }))
+      .catch(async (e) => (await note("favorite", failed(e)), null));
+  }
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
   // names private channels, so only for local runs
   if (process.env.WRAPPED_DEBUG) await writeJson(keys.debug(g.userId), channelDebug(data, stats));

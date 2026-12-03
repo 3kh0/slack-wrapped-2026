@@ -23,6 +23,7 @@ export function DemoClient() {
   const stats = useMemo(() => {
     const s = computeStats(demoDataset(YEAR), NOW);
     s.user.avatar = "https://assets.hackclub.com/icon-square.svg";
+    if (s.favorite) Object.assign(s.favorite, { name: "Heidi", avatar: "https://assets.hackclub.com/icon-square.svg" });
     const [home, second] = s.topChannels;
     s.channelInfo = Object.fromEntries(
       [

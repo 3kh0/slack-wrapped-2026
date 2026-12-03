@@ -8,6 +8,8 @@ export type Msg = {
   kind: Kind;
   thread: boolean;
   parent?: number;
+  // the other person in a dm, by user id
+  peer?: string;
 };
 
 export type Me = { id: string; name: string; avatar: string | null; tz: string };
