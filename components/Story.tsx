@@ -98,7 +98,7 @@ function Vote({ v, name, urls, verb }: { v: VoteHighlight; name: string; urls: R
   return (
     <div className="vote">
       <div className="vote-head">
-        <Emoji name={urls[name] ? name : name === "upvote" ? "+1" : "-1"} urls={urls} />
+        <Emoji name={urls[name] || unicodeEmoji(name) ? name : name === "upvote" ? "+1" : "-1"} urls={urls} />
         <Fit text={num(v.count)} max={0.3} />
       </div>
       <p className="lede">
@@ -466,7 +466,7 @@ export function buildSlides(
       "Top channel",
       <>
         <Drift lines={s.channelSnippets} urls={urls} rows={4} />
-        <p className="lede">Your lived in</p>
+        <p className="lede">You lived in</p>
         <Big text={`#${top.name}`} max={0.34} />
         <p className="lede">
           with {s.topChannelsExact ? "" : "about "}
@@ -493,7 +493,7 @@ export function buildSlides(
           </ol>
         )}
         <p className="note">
-          You posted in {s.complete ? "" : "at least "}
+          You posted in {(s.postedExact ?? s.complete) ? "" : "at least "}
           {num(s.channelCount)} conversations in total.
         </p>
       </>,
@@ -511,7 +511,7 @@ export function buildSlides(
         <p className="lede">You&apos;re a member of</p>
         <Big text={num(m.memberOf.length)} max={0.3} />
         <p className="lede">
-          public channels. You posted in {s.complete ? "" : "at least "}
+          public channels. You posted in {(s.postedExact ?? s.complete) ? "" : "at least "}
           {num(posted)} of them this year and quietly read the other {num(m.lurking ?? 0)}.
         </p>
         <ul className="chips" aria-label="Channels you're in" tabIndex={0} onPointerDown={(e) => e.stopPropagation()}>
@@ -594,6 +594,7 @@ export function buildSlides(
   );
 
   const fav = s.favorite;
+  const behind = (s.closeBehind ?? []).filter((x) => x.name);
   if (fav?.name) {
     add(
       "favorite",
@@ -608,6 +609,24 @@ export function buildSlides(
           You sent them {fav.exact ? "" : "about "}
           {num(fav.count)} DMs. They must be pretty special!
         </p>
+        {behind.length > 0 && (
+          <>
+            <p className="note">Close behind:</p>
+            <ol className="ranked people" aria-label="The other people you DM'd most">
+              {behind.map((x, i) => (
+                <li key={x.id}>
+                  <span className="n">#{i + 2}</span>
+                  {x.avatar ? <img className="pfp" src={x.avatar} alt="" loading="lazy" /> : <span className="pfp" />}
+                  <span className="who">{x.name}</span>
+                  <span className="n">
+                    {fav.exact ? "" : "~"}
+                    {num(x.count)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </>,
     );
   }
@@ -713,9 +732,10 @@ export function buildSlides(
     );
   }
 
-  const { up, down } = s.votes;
-  if (m.votesPending) {
-    const n = m.votesPending.up + m.votesPending.down;
+  const { up, down, star } = s.votes;
+  const pending = m.votesPending;
+  if (pending && pending.up + pending.down > 0) {
+    const n = pending.up + pending.down + (pending.star ?? 0);
     add(
       "votes",
       "var(--green)",
@@ -723,12 +743,18 @@ export function buildSlides(
       "Votes",
       <>
         <p className="lede">Still counting votes</p>
-        <Big text={num(m.votesPending.up)} max={0.4} />
+        <Big text={num(pending.up)} max={0.4} />
         <p className="lede">
           of your messages got an <Emoji name={urls.upvote ? "upvote" : "+1"} urls={urls} /> this year
-          {m.votesPending.down ? (
+          {pending.down ? (
             <>
-              , and {num(m.votesPending.down)} got a <Emoji name={urls.downvote ? "downvote" : "-1"} urls={urls} />
+              {pending.star ? ", " : ", and "}
+              {num(pending.down)} got a <Emoji name={urls.downvote ? "downvote" : "-1"} urls={urls} />
+            </>
+          ) : null}
+          {pending.star ? (
+            <>
+              , and {num(pending.star)} got a <Emoji name="star" urls={urls} />
             </>
           ) : null}
           .
@@ -749,6 +775,38 @@ export function buildSlides(
         <p className="lede">The room had opinions.</p>
         {up && <Vote v={up} name="upvote" urls={urls} verb="Your most upvoted message, posted" />}
         {down && <Vote v={down} name="downvote" urls={urls} verb="Your most downvoted, posted" />}
+      </>,
+    );
+  }
+
+  if (pending && !pending.up && !pending.down && pending.star) {
+    add(
+      "stars",
+      "var(--ink)",
+      "var(--yellow)",
+      "Stars",
+      <>
+        <p className="lede">Still counting stars</p>
+        <Big text={num(pending.star)} max={0.4} />
+        <p className="lede">
+          of your messages got a <Emoji name="star" urls={urls} /> this year.
+        </p>
+        <p className="note">
+          Slack only tells us how many stars a message got one message at a time, so finding your most starred takes a
+          while. Check back in{" "}
+          {pending.star < 45 ? "a minute or two" : `about ${num(Math.ceil(pending.star / 45))} minutes`}.
+        </p>
+      </>,
+    );
+  } else if (!pending && star) {
+    add(
+      "stars",
+      "var(--ink)",
+      "var(--yellow)",
+      "Stars",
+      <>
+        <p className="lede">Hall of fame material.</p>
+        <Vote v={star} name="star" urls={urls} verb="Your most starred message, posted" />
       </>,
     );
   }
@@ -913,6 +971,7 @@ const DURATIONS: Record<string, number> = {
   intro: 6000,
   joined: 10000,
   votes: 10000,
+  stars: 10000,
   moments: 10000,
   channels: 9000,
   summary: 0,

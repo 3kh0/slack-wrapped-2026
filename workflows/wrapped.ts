@@ -1,6 +1,7 @@
 import { experimental_rateLimit, setAttributes } from "workflow";
 import { collect, yearRange, type Api } from "@/lib/collect";
 import { countChannels } from "@/lib/channels";
+import { tallyMessages, type MessageTally } from "@/lib/tally";
 import { failed } from "@/lib/log";
 import type { Dataset } from "@/lib/types";
 import { countVotes, scanVotes, type VoteApi } from "@/lib/votes";
@@ -13,6 +14,7 @@ import {
   fetchMemberOf,
   fetchReacted,
   fetchReactions,
+  fetchRows,
   fetchSearch,
   fetchTotal,
   finish,
@@ -68,7 +70,8 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     // the bonus slides below are optional, so their failures are recorded and skipped
     try {
       scan = await scanVotes(votes, range);
-      if (scan.up.total + scan.down.total > 0) data.votesPending = { up: scan.up.total, down: scan.down.total };
+      if (scan.up.total + scan.down.total + scan.star.total > 0)
+        data.votesPending = { up: scan.up.total, down: scan.down.total, star: scan.star.total };
     } catch (e) {
       await setAttributes({ votesFrom: failed(e) });
     }
@@ -81,21 +84,39 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
       pinned: await total("pinned", `has:pin after:${range.after} before:${range.before}`),
       links: await total("links", `has:link after:${range.after} before:${range.before}`),
     };
-    await at("channels");
-    const ranked = await countChannels(
-      {
-        page: (filter, page) =>
-          gated("slack-search", app, 2, () => soft("channelPeel", fetchFiltered(sealed, filter, page))),
-        total: (filter) => total("channelTotals", filter),
-      },
-      data,
-      range,
-    );
-    if (ranked) {
-      data.channelTotals = ranked.totals;
-      data.channelKinds = ranked.kinds;
-      data.channelPeels = ranked.peels;
-      if (ranked.dms) data.dmTotals = ranked.dms;
+    // a complete sample already holds every message
+    let tally: MessageTally | null = null;
+    if (!data.complete) {
+      await at("tally");
+      tally = await tallyMessages(
+        (filter, page) => gated("slack-search", app, 2, () => soft("tally", fetchRows(sealed, filter, page))),
+        range,
+        data.me.id,
+      );
+    }
+    if (tally) {
+      data.channelTotals = tally.channels;
+      data.channelKinds = tally.kinds;
+      data.dmTotals = tally.dms;
+      data.postedIn = tally.postedIn;
+      await setAttributes({ tallySearches: String(tally.searches) });
+    } else if (!data.complete) {
+      await at("channels");
+      const ranked = await countChannels(
+        {
+          page: (filter, page) =>
+            gated("slack-search", app, 2, () => soft("channelPeel", fetchFiltered(sealed, filter, page))),
+          total: (filter) => total("channelTotals", filter),
+        },
+        data,
+        range,
+      );
+      if (ranked) {
+        data.channelTotals = ranked.totals;
+        data.channelKinds = ranked.kinds;
+        data.channelPeels = ranked.peels;
+        if (ranked.dms) data.dmTotals = ranked.dms;
+      }
     }
     await at("finish");
     data.memberOf = await fetchMemberOf(userId);
@@ -116,14 +137,14 @@ export async function buildWrapped(sealed: string, userId: string, origin: strin
     await setAttributes({ notifyFrom: failed(e) });
   }
 
-  // finding the most upvoted message takes one reactions.get per candidate, so it runs after the DM and fills in later
+  // finding the most upvoted (and starred) message takes one reactions.get per candidate, so it runs after the DM and fills in later
   if (scan && data.votesPending) {
     await at("votes-count");
     try {
       data.votes = await countVotes(votes, range, scan, Number(process.env.VOTE_MAX_CANDIDATES ?? 200));
       await setAttributes({
         votesFrom: data.votes.countsFromSearch ? "search" : "reactions.get",
-        votesChecked: String(data.votes.up.checked + data.votes.down.checked),
+        votesChecked: String(data.votes.up.checked + data.votes.down.checked + (data.votes.star?.checked ?? 0)),
       });
     } catch (e) {
       await setAttributes({ votesFrom: failed(e) });

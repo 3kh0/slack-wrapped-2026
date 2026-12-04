@@ -629,6 +629,25 @@ button {
   }
 }
 
+.ranked.people li {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+
+.ranked.people .who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the number column lines up the ranks; the count stays on the right */
+.ranked.people .n:first-child {
+  min-width: 1.8em;
+}
+
 .ranked.board .you {
   font-weight: 700;
 }

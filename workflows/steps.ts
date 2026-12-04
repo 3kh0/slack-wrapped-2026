@@ -19,6 +19,7 @@ import {
 import { record } from "@/lib/board";
 import { channelDebug, computeStats, type Stats } from "@/lib/stats";
 import { keys, readJson, remove, writeJson } from "@/lib/store";
+import type { RowPage } from "@/lib/tally";
 import { emojiIn } from "@/lib/text";
 import { DOWNVOTE, UPVOTE } from "@/lib/votes";
 import type { Candidate, Dataset } from "@/lib/types";
@@ -71,6 +72,22 @@ export async function fetchSearch(sealed: string, q: Range & { page: number }) {
 export async function fetchFiltered(sealed: string, filter: string, page: number) {
   "use step";
   return withGrant("search.messages:filtered", sealed, (g) => searchFiltered(g.token, g.userId, filter, page));
+}
+
+// only what the tally needs, so message text stays out of the run's event log
+export async function fetchRows(sealed: string, filter: string, page: number): Promise<RowPage> {
+  "use step";
+  const r = await withGrant("search.messages:tally", sealed, (g) => searchFiltered(g.token, g.userId, filter, page));
+  return {
+    pages: r.pages,
+    messages: r.messages.map(({ ts, channelId, channelName, kind, peer }) => ({
+      ts,
+      channelId,
+      channelName,
+      kind,
+      peer,
+    })),
+  };
 }
 
 export async function fetchReactions(sealed: string, cursor?: string) {
@@ -149,18 +166,28 @@ async function save(g: Grant, data: Dataset, now: number) {
   if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
   stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
   // a raw user id means nothing on a slide, so a user nobody can find drops it
-  if (stats.favorite) {
-    const fav = stats.favorite;
-    const p = await person(fav.id).catch(async (e) => {
-      await note("favorite", failed(e));
+  const lookup = (id: string, key: string) =>
+    person(id).catch(async (e) => {
+      await note(key, failed(e));
       // a 429 retries the step rather than saving the result without the slide
-      return call("users.info", g.userId, () => getMe(g.token, fav.id)).catch((e) => {
+      return call("users.info", g.userId, () => getMe(g.token, id)).catch((e) => {
         if (e instanceof RetryableError) throw e;
         return null;
       });
     });
+  if (stats.favorite) {
+    const fav = stats.favorite;
+    const p = await lookup(fav.id, "favorite");
     stats.favorite = p ? { ...fav, name: p.name, avatar: p.avatar } : null;
   }
+  if (stats.favorite && stats.closeBehind?.length) {
+    const found = [];
+    for (const x of stats.closeBehind) {
+      const p = await lookup(x.id, "closeBehind");
+      if (p) found.push({ ...x, name: p.name, avatar: p.avatar });
+    }
+    stats.closeBehind = found;
+  } else stats.closeBehind = [];
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
   // names private channels, so only for local runs
   if (process.env.WRAPPED_DEBUG) await writeJson(keys.debug(g.userId), channelDebug(data, stats));

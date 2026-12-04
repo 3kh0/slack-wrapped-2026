@@ -3,6 +3,7 @@ import type { Candidate, ReactedPage, VoteSide, Votes } from "./types";
 
 export const UPVOTE = "upvote";
 export const DOWNVOTE = "downvote";
+export const STAR = "star";
 // a vote only counts as a highlight past this many
 export const VOTE_THRESHOLD = 5;
 
@@ -11,10 +12,14 @@ export interface VoteApi {
   count(c: Candidate, emoji: string): Promise<number>;
 }
 
-export type Scan = { up: ReactedPage; down: ReactedPage };
+export type Scan = { up: ReactedPage; down: ReactedPage; star: ReactedPage };
 
 export async function scanVotes(api: VoteApi, range: Range): Promise<Scan> {
-  return { up: await api.reacted(UPVOTE, range, 1), down: await api.reacted(DOWNVOTE, range, 1) };
+  return {
+    up: await api.reacted(UPVOTE, range, 1),
+    down: await api.reacted(DOWNVOTE, range, 1),
+    star: await api.reacted(STAR, range, 1),
+  };
 }
 
 // search can say which messages got a reaction but not how many, so every candidate gets its own reactions.get
@@ -40,5 +45,11 @@ async function side(api: VoteApi, emoji: string, range: Range, first: ReactedPag
 export async function countVotes(api: VoteApi, range: Range, scan: Scan, cap = 200, maxPages = 20): Promise<Votes> {
   const up = await side(api, UPVOTE, range, scan.up, maxPages, cap);
   const down = await side(api, DOWNVOTE, range, scan.down, maxPages, cap);
-  return { up: up.side, down: down.side, countsFromSearch: up.fromSearch || down.fromSearch };
+  const star = await side(api, STAR, range, scan.star, maxPages, cap);
+  return {
+    up: up.side,
+    down: down.side,
+    star: star.side,
+    countsFromSearch: up.fromSearch || down.fromSearch || star.fromSearch,
+  };
 }

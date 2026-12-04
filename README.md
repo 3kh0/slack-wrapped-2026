@@ -17,7 +17,7 @@ Tis the season of wraps! Spotify, Youtube, hell even Apple Music have their own 
 4. The friendly bot will DM you a link when your wrapped is ready to take a gander at!
 5. Profit??
 
-If you have a shit load of messages, the job doesn't fetch all of them for the sake of not taking forever. It takes the first page of every month plus a few random pages, and uses Slack's exact monthly totals to weight the sample to make a best possible guess... its not perfect but it works well enough for a fun summary!
+If you have a shit load of messages, the job doesn't fetch all of them for the sake of not taking forever. It takes the first page of every month plus a few random pages, and uses Slack's exact monthly totals to weight the sample to make a best possible guess... its not perfect but it works well enough for a fun summary! Your top channels and the people you DM most are the exception: a sample can't tell apart hundreds of similar conversations, so those get counted exactly by paging through every message (one search per 100 messages, which is why big accounts take a while).
 
 ## Setup
 

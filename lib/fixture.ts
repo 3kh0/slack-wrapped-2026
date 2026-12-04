@@ -15,10 +15,17 @@ const CHANNELS: [string, string, Kind, number][] = [
   ["C05", "code", "public", 7],
   ["C06", "counttoamillion", "public", 5],
   ["C07", "summer-of-making", "public", 4],
-  ["D01", "", "dm", 12],
+  ["D01", "", "dm", 6],
+  ["D02", "", "dm", 3],
+  ["D03", "", "dm", 2],
+  ["D04", "", "dm", 1.2],
+  ["D05", "", "dm", 0.8],
   ["G01", "", "group", 5],
   ["P01", "", "private", 5],
 ];
+
+// who each demo dm is with
+const PEERS: Record<string, string> = { D01: "U0HEIDI", D02: "U0ZRL", D03: "U0MSW", D04: "U0FIONA", D05: "U0DINO" };
 
 const LINES = [
   "just shipped the new pcb :tada: it actually boots",
@@ -59,7 +66,7 @@ export function demoDataset(year = 2026, seed = 7): Dataset {
         channelName,
         kind,
         thread: r() < 0.55,
-        ...(kind === "dm" ? { peer: "U0HEIDI" } : {}),
+        ...(kind === "dm" ? { peer: PEERS[channelId] } : {}),
       });
     }
   }
@@ -101,6 +108,20 @@ export function demoDataset(year = 2026, seed = 7): Dataset {
           kind: "public",
           permalink: null,
           count: 7,
+        },
+      },
+      star: {
+        total: 9,
+        checked: 9,
+        best: {
+          ts: Date.UTC(year, 9, 21, 16, 5) / 1000,
+          rawTs: "",
+          text: "wrote up everything i learned about reflow soldering in one place, hope it helps someone",
+          channelId: "C02",
+          channelName: "ship",
+          kind: "public",
+          permalink: null,
+          count: 8,
         },
       },
       countsFromSearch: false,

@@ -7,6 +7,8 @@ import { VOTE_THRESHOLD } from "./votes";
 export type Ranked = { name: string; count: number; public?: true };
 export type Snippet = { text: string; link: string | null };
 
+export type Person = { id: string; count: number; name?: string; avatar?: string | null };
+
 export type VoteHighlight = {
   count: number;
   kind?: Kind;
@@ -27,7 +29,7 @@ export type More = {
   memberSince: string | null;
   reactedShare: number | null;
   pinned: number | null;
-  votesPending: { up: number; down: number } | null;
+  votesPending: { up: number; down: number; star?: number } | null;
   // public channels you're in, with the ones you posted in this year first
   memberOf: { name: string; posted: boolean }[] | null;
   lurking: number | null;
@@ -58,6 +60,8 @@ export type Stats = {
   // member counts and creators for the top channels, from flaron
   channelInfo: Record<string, ChannelInfo>;
   channelCount: number;
+  // channelCount and which public channels you posted in are exact; older results lack it
+  postedExact?: boolean;
   kindShare: Record<Kind, number>;
   threadShare: number;
   topEmoji: Ranked[];
@@ -71,13 +75,15 @@ export type Stats = {
   activeDays: number;
   longestStreak: number | null;
   busiestDay: { date: string; count: number } | null;
-  votes: { up: VoteHighlight | null; down: VoteHighlight | null };
+  votes: { up: VoteHighlight | null; down: VoteHighlight | null; star?: VoteHighlight | null };
   facts: Facts;
   more: More;
   // messages with at least one swear in them, and the word you reached for most
   swears: { messages: number; share: number; top: string | null } | null;
   // who you dm'd most; name and avatar are looked up when the result is saved
   favorite: { id: string; count: number; exact: boolean; name?: string; avatar?: string | null } | null;
+  // the next few people you dm'd most after your favorite, counted the same way; optional since older results lack it
+  closeBehind?: Person[];
   // a few public-channel messages to float behind the total; never dms or private channels
   snippets: Snippet[];
   // the same, from your top channel only
@@ -169,10 +175,13 @@ export function channelDebug(data: Dataset, stats: Stats) {
 // share cards and the summary can leave the app, so they only ever name a public channel
 export const publicTop = (s: Stats) => s.topChannels.find((c) => c.public)?.name ?? null;
 
-function favorite(data: Dataset, sampled: Tally): Stats["favorite"] {
-  const exact = data.dmTotals && Object.keys(data.dmTotals).length ? exactTop(data.dmTotals, 1) : null;
-  const top = (exact ?? sampled.top(1))[0];
-  return top ? { id: top.name, count: top.count, exact: data.complete || !!exact } : null;
+function favorites(data: Dataset, sampled: Tally): Pick<Stats, "favorite" | "closeBehind"> {
+  const exact = data.dmTotals && Object.keys(data.dmTotals).length ? exactTop(data.dmTotals, 5) : null;
+  const [top, ...rest] = exact ?? sampled.top(5);
+  return {
+    favorite: top ? { id: top.name, count: top.count, exact: data.complete || !!exact } : null,
+    closeBehind: rest.map((r) => ({ id: r.name, count: r.count })),
+  };
 }
 
 function exactTop(totals: Record<string, number>, n = 5): Ranked[] {
@@ -343,7 +352,8 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     ),
     topChannelsExact: data.complete || !!data.channelTotals,
     channelInfo: {},
-    channelCount: allChannels.size,
+    channelCount: data.postedIn?.length ?? allChannels.size,
+    postedExact: data.complete || !!data.postedIn,
     kindShare,
     threadShare,
     topEmoji: emoji.top(5),
@@ -354,8 +364,12 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     avgWords,
     longest,
     firstMessage,
-    votes: { up: highlight(data.votes?.up, local), down: highlight(data.votes?.down, local) },
-    more: more(data, total, postedPublic, local),
+    votes: {
+      up: highlight(data.votes?.up, local),
+      down: highlight(data.votes?.down, local),
+      star: highlight(data.votes?.star, local),
+    },
+    more: more(data, total, data.postedIn ? new Set(data.postedIn) : postedPublic, local),
     snippets: snippets(
       weighted.map((x) => x.msg),
       48,
@@ -365,7 +379,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     swears: weighted.length
       ? { messages: Math.round(swore), share: swore / sampleWeight, top: swears.top(1)[0]?.name ?? null }
       : null,
-    favorite: favorite(data, peers),
+    ...favorites(data, peers),
     facts: {
       questions: Math.round(questions),
       links: data.extras?.links ?? Math.round(links),
