@@ -594,6 +594,7 @@ export function buildSlides(
   );
 
   const fav = s.favorite;
+  const behind = (s.closeBehind ?? []).filter((x) => x.name);
   if (fav?.name) {
     add(
       "favorite",
@@ -608,6 +609,21 @@ export function buildSlides(
           You sent them {fav.exact ? "" : "about "}
           {num(fav.count)} DMs. They must be pretty special!
         </p>
+        {behind.length > 0 && (
+          <>
+            <p className="note">Close behind:</p>
+            <ol className="ranked people" aria-label="The other people you DM'd most">
+              {behind.map((x, i) => (
+                <li key={x.id}>
+                  <span className="n">#{i + 2}</span>
+                  {x.avatar ? <img className="pfp" src={x.avatar} alt="" loading="lazy" /> : <span className="pfp" />}
+                  <span className="who">{x.name}</span>
+                  <span className="n">{num(x.count)}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </>,
     );
   }

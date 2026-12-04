@@ -149,18 +149,28 @@ async function save(g: Grant, data: Dataset, now: number) {
   if (infoMisses.length) await note("channelInfo", `${infoMisses.length} of ${top.length} ${failed(infoMisses[0])}`);
   stats.channelInfo = Object.fromEntries(info.map((c) => [c.name, c]));
   // a raw user id means nothing on a slide, so a user nobody can find drops it
-  if (stats.favorite) {
-    const fav = stats.favorite;
-    const p = await person(fav.id).catch(async (e) => {
-      await note("favorite", failed(e));
+  const lookup = (id: string, key: string) =>
+    person(id).catch(async (e) => {
+      await note(key, failed(e));
       // a 429 retries the step rather than saving the result without the slide
-      return call("users.info", g.userId, () => getMe(g.token, fav.id)).catch((e) => {
+      return call("users.info", g.userId, () => getMe(g.token, id)).catch((e) => {
         if (e instanceof RetryableError) throw e;
         return null;
       });
     });
+  if (stats.favorite) {
+    const fav = stats.favorite;
+    const p = await lookup(fav.id, "favorite");
     stats.favorite = p ? { ...fav, name: p.name, avatar: p.avatar } : null;
   }
+  if (stats.favorite && stats.closeBehind?.length) {
+    const found = [];
+    for (const x of stats.closeBehind) {
+      const p = await lookup(x.id, "closeBehind");
+      if (p) found.push({ ...x, name: p.name, avatar: p.avatar });
+    }
+    stats.closeBehind = found;
+  } else stats.closeBehind = [];
   await writeJson(keys.result(g.userId), { stats, urls, at: now } satisfies Result);
   // names private channels, so only for local runs
   if (process.env.WRAPPED_DEBUG) await writeJson(keys.debug(g.userId), channelDebug(data, stats));

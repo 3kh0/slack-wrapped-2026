@@ -7,6 +7,8 @@ import { VOTE_THRESHOLD } from "./votes";
 export type Ranked = { name: string; count: number; public?: true };
 export type Snippet = { text: string; link: string | null };
 
+export type Person = { id: string; count: number; name?: string; avatar?: string | null };
+
 export type VoteHighlight = {
   count: number;
   kind?: Kind;
@@ -78,6 +80,8 @@ export type Stats = {
   swears: { messages: number; share: number; top: string | null } | null;
   // who you dm'd most; name and avatar are looked up when the result is saved
   favorite: { id: string; count: number; exact: boolean; name?: string; avatar?: string | null } | null;
+  // the next few people you dm'd most after your favorite, counted the same way; optional since older results lack it
+  closeBehind?: Person[];
   // a few public-channel messages to float behind the total; never dms or private channels
   snippets: Snippet[];
   // the same, from your top channel only
@@ -169,10 +173,13 @@ export function channelDebug(data: Dataset, stats: Stats) {
 // share cards and the summary can leave the app, so they only ever name a public channel
 export const publicTop = (s: Stats) => s.topChannels.find((c) => c.public)?.name ?? null;
 
-function favorite(data: Dataset, sampled: Tally): Stats["favorite"] {
-  const exact = data.dmTotals && Object.keys(data.dmTotals).length ? exactTop(data.dmTotals, 1) : null;
-  const top = (exact ?? sampled.top(1))[0];
-  return top ? { id: top.name, count: top.count, exact: data.complete || !!exact } : null;
+function favorites(data: Dataset, sampled: Tally): Pick<Stats, "favorite" | "closeBehind"> {
+  const exact = data.dmTotals && Object.keys(data.dmTotals).length ? exactTop(data.dmTotals, 5) : null;
+  const [top, ...rest] = exact ?? sampled.top(5);
+  return {
+    favorite: top ? { id: top.name, count: top.count, exact: data.complete || !!exact } : null,
+    closeBehind: rest.map((r) => ({ id: r.name, count: r.count })),
+  };
 }
 
 function exactTop(totals: Record<string, number>, n = 5): Ranked[] {
@@ -365,7 +372,7 @@ export function computeStats(data: Dataset, now = new Date()): Stats {
     swears: weighted.length
       ? { messages: Math.round(swore), share: swore / sampleWeight, top: swears.top(1)[0]?.name ?? null }
       : null,
-    favorite: favorite(data, peers),
+    ...favorites(data, peers),
     facts: {
       questions: Math.round(questions),
       links: data.extras?.links ?? Math.round(links),
