@@ -24,7 +24,7 @@ export function DemoClient() {
     const s = computeStats(demoDataset(YEAR), NOW);
     s.user.avatar = "https://assets.hackclub.com/icon-square.svg";
     if (s.favorite) Object.assign(s.favorite, { name: "Heidi", avatar: "https://assets.hackclub.com/icon-square.svg" });
-    const names: Record<string, string> = { U0ZRL: "zrl", U0MSW: "msw", U0NORA: "nora", U0DEV: "Dev" };
+    const names: Record<string, string> = { U0ZRL: "zrl", U0MSW: "msw", U0FIONA: "Fiona", U0DINO: "Dino" };
     s.closeBehind = s.closeBehind?.map((x) => ({
       ...x,
       name: names[x.id],

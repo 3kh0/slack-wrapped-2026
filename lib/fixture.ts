@@ -25,7 +25,7 @@ const CHANNELS: [string, string, Kind, number][] = [
 ];
 
 // who each demo dm is with
-const PEERS: Record<string, string> = { D01: "U0HEIDI", D02: "U0ZRL", D03: "U0MSW", D04: "U0NORA", D05: "U0DEV" };
+const PEERS: Record<string, string> = { D01: "U0HEIDI", D02: "U0ZRL", D03: "U0MSW", D04: "U0FIONA", D05: "U0DINO" };
 
 const LINES = [
   "just shipped the new pcb :tada: it actually boots",
